@@ -1,0 +1,89 @@
+# Builds Meloddity for macOS (universal), validates it, and publishes the plug-ins as a download.
+name: Meloddity macOS
+
+on:
+  push:
+    paths: [ "Meloddity/**", ".github/workflows/meloddity-mac.yml" ]
+    tags: [ "meloddity-v*" ]
+  pull_request:
+    paths: [ "Meloddity/**", ".github/workflows/meloddity-mac.yml" ]
+  workflow_dispatch:
+
+env:
+  IPLUG2_COMMIT: bae0ef8dae862d181e19abfbe38fcab24e36db8e
+
+jobs:
+  build:
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get iPlug2 and the plug-in SDKs
+        run: |
+          git clone https://github.com/iPlug2/iPlug2.git iPlug2
+          git -C iPlug2 checkout "$IPLUG2_COMMIT"
+          cd iPlug2/Dependencies/IPlug && ./download-vst3-sdk.sh && ./download-clap-sdks.sh
+
+      - name: Build (arm64 + x86_64)
+        run: |
+          brew install ninja
+          cmake -G Ninja -S Meloddity -B build -DCMAKE_BUILD_TYPE=Release -DIPLUG2_DIR="$PWD/iPlug2" \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
+            -DIPLUG_DEPLOY_PLUGINS=ON -DIPLUG_CODESIGN_IDENTITY="-"
+          cmake --build build --target Meloddity-vst3 Meloddity-au Meloddity-clap
+          for b in ~/Library/Audio/Plug-Ins/VST3/Meloddity.vst3 ~/Library/Audio/Plug-Ins/Components/Meloddity.component ~/Library/Audio/Plug-Ins/CLAP/Meloddity.clap; do
+            lipo -info "$b/Contents/MacOS/Meloddity"
+            codesign --verify --deep --strict "$b"
+          done
+
+      - name: Engine tests (dice, faders, range, rhythm knobs, ties, harmony, transpose, LFOs, host blocks, loops, MIDI export; also with AddressSanitizer)
+        run: |
+          Meloddity/tests/run_tests.sh
+          OUT=build-asan Meloddity/tests/run_tests.sh -fsanitize=address,undefined -fno-sanitize-recover=all -g -O1
+
+      - name: Validate the Audio Unit (auval)
+        run: |
+          killall -9 AudioComponentRegistrar || true
+          auval -a | grep -i meloddity || true
+          auval -v aumi MlOd Alts
+
+      - name: Open the AU editor in a test host, play the transport, check the notes and the saved state
+        run: |
+          clang++ -std=c++17 -fobjc-arc Meloddity/tests/au_gui_test.mm -framework Cocoa -framework AudioToolbox -framework CoreAudio -framework CoreAudioKit -framework AVFoundation -o au_gui_test
+          ./au_gui_test au-editor-before.png au-editor-after.png au-editor-out-of-process.png
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Meloddity-editor-screenshot
+          path: au-editor-*.png
+          if-no-files-found: ignore
+
+      - name: Validate VST3 and AU (pluginval)
+        run: |
+          curl -sL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip"
+          unzip -q pluginval.zip
+          ./pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --validate-in-process --skip-gui-tests \
+            ~/Library/Audio/Plug-Ins/VST3/Meloddity.vst3
+          ./pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --validate-in-process --skip-gui-tests \
+            ~/Library/Audio/Plug-Ins/Components/Meloddity.component
+
+      - name: Package
+        run: |
+          mkdir -p dist/Meloddity
+          cp -R ~/Library/Audio/Plug-Ins/VST3/Meloddity.vst3 ~/Library/Audio/Plug-Ins/Components/Meloddity.component ~/Library/Audio/Plug-Ins/CLAP/Meloddity.clap dist/Meloddity/
+          cp -R Meloddity/INSTALL-mac.txt Meloddity/LICENSE Meloddity/NOTICE.md Meloddity/licenses dist/Meloddity/
+          cd dist && ditto -c -k --keepParent Meloddity Meloddity-mac.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Meloddity-mac
+          path: dist/Meloddity-mac.zip
+
+      - name: Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/meloddity-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/Meloddity-mac.zip

@@ -1,0 +1,34 @@
+Meloddity for macOS - installing
+================================
+
+1. Copy the plug-ins into your Plug-Ins folders (Finder > Go > Go to Folder... ~/Library/Audio/Plug-Ins):
+     Meloddity.component  ->  ~/Library/Audio/Plug-Ins/Components   (Logic, GarageBand)
+     Meloddity.vst3       ->  ~/Library/Audio/Plug-Ins/VST3         (Ableton Live, Bitwig, Reaper ...)
+     Meloddity.clap       ->  ~/Library/Audio/Plug-Ins/CLAP         (Bitwig, Reaper ...)
+
+2. These plug-ins are not notarized by Apple, so macOS blocks files downloaded from the
+   internet until you clear the "quarantine" flag. Open Terminal and run:
+
+     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/Meloddity.component \
+         ~/Library/Audio/Plug-Ins/VST3/Meloddity.vst3 ~/Library/Audio/Plug-Ins/CLAP/Meloddity.clap
+
+   (Or build it yourself with build-mac.sh from the source - nothing you build yourself is quarantined.)
+
+3. Rescan plug-ins in your DAW. In Logic: Settings > Plug-in Manager > Reset & Rescan Selection.
+
+Meloddity is a MIDI effect that writes melodies: it plays while the DAW's transport runs, in time
+with the song, and is silent when it stops.
+
+Logic: put Meloddity in a software instrument track's MIDI FX slot (MIDI FX > Audio Units >
+alittlesound > Meloddity) and press play. Notes you play on that track pass through (so you can
+play along), unless "Transpose from keys" is on: then the key you play becomes the melody's root.
+
+Ableton Live (use the VST3: Live doesn't load Audio Unit MIDI effects, so the AU won't appear there):
+load Meloddity (VST3) on a MIDI track; on an instrument track set
+MIDI From > that track > Meloddity.
+
+Drag MIDI: drag the button into a track for a MIDI clip of what Meloddity plays from the start
+of the song (1-16 bars, chosen with the menu next to it).
+
+Meloddity is free software under the MIT licence (see LICENSE and NOTICE.md). Source:
+https://github.com/alittlesound/audioplugins
