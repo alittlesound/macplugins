@@ -1,0 +1,40 @@
+Oddstep for macOS - installing
+==============================
+
+1. Copy the plug-ins into your Plug-Ins folders (Finder > Go > Go to Folder... ~/Library/Audio/Plug-Ins):
+     Oddstep.component  ->  ~/Library/Audio/Plug-Ins/Components   (Logic, GarageBand)
+     Oddstep.vst3       ->  ~/Library/Audio/Plug-Ins/VST3         (Ableton Live, Bitwig, Reaper ...)
+     Oddstep.clap       ->  ~/Library/Audio/Plug-Ins/CLAP         (Bitwig, Reaper ...)
+
+2. These plug-ins are not notarized by Apple, so macOS blocks files downloaded from the
+   internet until you clear the "quarantine" flag. Open Terminal and run:
+
+     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/Oddstep.component \
+         ~/Library/Audio/Plug-Ins/VST3/Oddstep.vst3 ~/Library/Audio/Plug-Ins/CLAP/Oddstep.clap
+
+   (Or build it yourself with build-mac.sh from the source - nothing you build yourself is quarantined.)
+
+3. Rescan plug-ins in your DAW. In Logic: Settings > Plug-in Manager > Reset & Rescan Selection.
+
+Oddstep is a MIDI effect: it makes notes, no sound. It plays while the DAW's transport runs.
+
+Logic, one instrument:
+  Put Oddstep in a software instrument track's MIDI FX slot (MIDI FX > Audio Units > alittlesound >
+  Oddstep). Each Oddstep track sends on its own MIDI channel (A = 1 ... H = 8); an instrument that
+  ignores channels plays them all.
+
+Logic, several instruments (one per Oddstep track):
+  1. Put Oddstep in the MIDI FX slot of one software instrument track (the "sequencer track").
+  2. On each instrument track: Track inspector > Internal MIDI In > the sequencer track, then
+     MIDI In Channel > that Oddstep track's channel.
+  3. Turn on Input Monitoring (or Record Enable) on those tracks, so they play what they receive.
+
+Ableton Live (use the VST3: Live doesn't load Audio Unit MIDI effects, so the AU won't appear there):
+  Load Oddstep (VST3) on a MIDI track. On each instrument track set MIDI From > that track > Oddstep,
+  and pick the channel of the Oddstep track it should play.
+
+Drag MIDI exports the pattern (all tracks, each on its own channel); dragging a track's name exports
+just that track. Lock the Seed first to export exactly the variation you just heard.
+
+Oddstep is free software under the MIT licence (see LICENSE and NOTICE.md). Source:
+https://github.com/alittlesound/audioplugins

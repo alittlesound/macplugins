@@ -1,0 +1,32 @@
+OddArp for macOS - installing
+=============================
+
+1. Copy the plug-ins into your Plug-Ins folders (Finder > Go > Go to Folder... ~/Library/Audio/Plug-Ins):
+     OddArp.component  ->  ~/Library/Audio/Plug-Ins/Components   (Logic, GarageBand)
+     OddArp.vst3       ->  ~/Library/Audio/Plug-Ins/VST3         (Ableton Live, Bitwig, Reaper ...)
+     OddArp.clap       ->  ~/Library/Audio/Plug-Ins/CLAP         (Bitwig, Reaper ...)
+
+2. These plug-ins are not notarized by Apple, so macOS blocks files downloaded from the
+   internet until you clear the "quarantine" flag. Open Terminal and run:
+
+     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/OddArp.component \
+         ~/Library/Audio/Plug-Ins/VST3/OddArp.vst3 ~/Library/Audio/Plug-Ins/CLAP/OddArp.clap
+
+   (Or build it yourself with build-mac.sh from the source - nothing you build yourself is quarantined.)
+
+3. Rescan plug-ins in your DAW. In Logic: Settings > Plug-in Manager > Reset & Rescan Selection.
+
+OddArp is a MIDI effect: notes you play go in, the arpeggio comes out. It follows the DAW's tempo,
+and keeps running on its own clock when the transport is stopped.
+
+Logic: put OddArp in a software instrument track's MIDI FX slot (MIDI FX > Audio Units >
+alittlesound > OddArp), select the track and play.
+
+Ableton Live (use the VST3: Live doesn't load Audio Unit MIDI effects, so the AU won't appear there): load OddArp (VST3) on a MIDI track you play into; on the instrument track set
+MIDI From > that track > OddArp (or put the instrument on another track fed from it).
+
+Drag MIDI renders the arp of the last notes you played. Lock the Seed (or Capture a loop) first to
+export exactly what you heard.
+
+OddArp is free software under the MIT licence (see LICENSE and NOTICE.md). Source:
+https://github.com/alittlesound/audioplugins

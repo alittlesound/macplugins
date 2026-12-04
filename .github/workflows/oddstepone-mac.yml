@@ -1,0 +1,89 @@
+# Builds Oddstep One for macOS (universal), validates it, and publishes the plug-ins as a download.
+name: Oddstep One macOS
+
+on:
+  push:
+    paths: [ "Oddstep/**", "OddstepOne/**", ".github/workflows/oddstepone-mac.yml" ]
+    tags: [ "oddstepone-v*" ]
+  pull_request:
+    paths: [ "Oddstep/**", "OddstepOne/**" ]
+  workflow_dispatch:
+
+env:
+  IPLUG2_COMMIT: bae0ef8dae862d181e19abfbe38fcab24e36db8e
+
+jobs:
+  build:
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get iPlug2 and the plug-in SDKs
+        run: |
+          git clone https://github.com/iPlug2/iPlug2.git iPlug2
+          git -C iPlug2 checkout "$IPLUG2_COMMIT"
+          cd iPlug2/Dependencies/IPlug && ./download-vst3-sdk.sh && ./download-clap-sdks.sh
+
+      - name: Build (arm64 + x86_64)
+        run: |
+          brew install ninja
+          cmake -G Ninja -S OddstepOne -B build -DCMAKE_BUILD_TYPE=Release -DIPLUG2_DIR="$PWD/iPlug2" \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
+            -DIPLUG_DEPLOY_PLUGINS=ON -DIPLUG_CODESIGN_IDENTITY="-"
+          cmake --build build --target OddstepOne-vst3 OddstepOne-au OddstepOne-clap
+          for b in ~/Library/Audio/Plug-Ins/VST3/OddstepOne.vst3 ~/Library/Audio/Plug-Ins/Components/OddstepOne.component ~/Library/Audio/Plug-Ins/CLAP/OddstepOne.clap; do
+            lipo -info "$b/Contents/MacOS/OddstepOne"
+            codesign --verify --deep --strict "$b"
+          done
+
+      - name: Engine tests (timing, chance, ratchets, scales, block sizes, loops, MIDI export; also with AddressSanitizer)
+        run: |
+          Oddstep/tests/run_tests.sh
+          OUT=build-asan Oddstep/tests/run_tests.sh -fsanitize=address,undefined -fno-sanitize-recover=all -g -O1
+
+      - name: Validate the Audio Unit (auval)
+        run: |
+          killall -9 AudioComponentRegistrar || true
+          auval -a | grep -i oddstepone || true
+          auval -v aumi OdS1 Alts
+
+      - name: Open the AU editor in a test host, click a step, check MIDI comes out
+        run: |
+          clang++ -std=c++17 -fobjc-arc -DODD_SUBTYPE="'OdS1'" -DODD_CLICK_Y=194 -DODD_NOTE=60 Oddstep/tests/au_gui_test.mm -framework Cocoa -framework AudioToolbox -framework CoreAudio -framework CoreAudioKit -framework AVFoundation -o au_gui_test
+          ./au_gui_test au-editor-before.png au-editor-after.png au-editor-out-of-process.png
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: OddstepOne-editor-screenshot
+          path: au-editor-*.png
+          if-no-files-found: ignore
+
+      - name: Validate VST3 and AU (pluginval)
+        run: |
+          curl -sL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip"
+          unzip -q pluginval.zip
+          ./pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --validate-in-process --skip-gui-tests \
+            ~/Library/Audio/Plug-Ins/VST3/OddstepOne.vst3
+          ./pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --validate-in-process --skip-gui-tests \
+            ~/Library/Audio/Plug-Ins/Components/OddstepOne.component
+
+      - name: Package
+        run: |
+          mkdir -p dist/OddstepOne
+          cp -R ~/Library/Audio/Plug-Ins/VST3/OddstepOne.vst3 ~/Library/Audio/Plug-Ins/Components/OddstepOne.component ~/Library/Audio/Plug-Ins/CLAP/OddstepOne.clap dist/OddstepOne/
+          cp -R OddstepOne/INSTALL-mac.txt OddstepOne/LICENSE OddstepOne/NOTICE.md OddstepOne/licenses dist/OddstepOne/
+          cd dist && ditto -c -k --keepParent OddstepOne OddstepOne-mac.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OddstepOne-mac
+          path: dist/OddstepOne-mac.zip
+
+      - name: Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/oddstepone-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/OddstepOne-mac.zip

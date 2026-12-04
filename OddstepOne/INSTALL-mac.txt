@@ -1,0 +1,31 @@
+Oddstep One for macOS - installing
+==================================
+
+1. Copy the plug-ins into your Plug-Ins folders (Finder > Go > Go to Folder... ~/Library/Audio/Plug-Ins):
+     OddstepOne.component  ->  ~/Library/Audio/Plug-Ins/Components   (Logic, GarageBand)
+     OddstepOne.vst3       ->  ~/Library/Audio/Plug-Ins/VST3         (Ableton Live, Bitwig, Reaper ...)
+     OddstepOne.clap       ->  ~/Library/Audio/Plug-Ins/CLAP         (Bitwig, Reaper ...)
+
+2. These plug-ins are not notarized by Apple, so macOS blocks files downloaded from the
+   internet until you clear the "quarantine" flag. Open Terminal and run:
+
+     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/OddstepOne.component \
+         ~/Library/Audio/Plug-Ins/VST3/OddstepOne.vst3 ~/Library/Audio/Plug-Ins/CLAP/OddstepOne.clap
+
+   (Or build it yourself with build-mac.sh from the source - nothing you build yourself is quarantined.)
+
+3. Rescan plug-ins in your DAW. In Logic: Settings > Plug-in Manager > Reset & Rescan Selection.
+
+Oddstep One is a MIDI effect: it makes notes, no sound. It plays while the DAW's transport runs.
+
+Logic: put Oddstep One in a software instrument track's MIDI FX slot (MIDI FX > Audio Units >
+alittlesound > Oddstep One). It sends on MIDI channel 1 unless you change it in the track settings.
+
+Ableton Live (use the VST3: Live doesn't load Audio Unit MIDI effects, so the AU won't appear there): load Oddstep One (VST3) on a MIDI track; on the instrument track set MIDI From > that
+track > Oddstep One.
+
+Drag MIDI exports the pattern as a MIDI clip. Lock the Seed first to export exactly the variation you
+just heard.
+
+Oddstep One is free software under the MIT licence (see LICENSE and NOTICE.md). Source:
+https://github.com/alittlesound/audioplugins

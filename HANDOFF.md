@@ -148,3 +148,38 @@ The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engin
 - 16 LFOs in two rows of eight compact cards (186 x 296). The chip bar shrinks its text when the chips would not fit.
 - Heights 864 closed, 1488 open (1200 x 648 / 1116 at 100%).
 - Owner's plan: release Mist, Droplets and Alloy together (tags mist-v1.0.0, droplets-v1.0.0, alloy-v1.0.0 on main).
+
+## Oddstep (seventh plug-in, 1.0.0 in progress)
+
+- A **MIDI effect** (`PLUG_TYPE 2`, `PLUG_CHANNEL_IO "0-0"`, AU type `aumi`, `auval -v aumi OdSp Alts`). Logic: MIDI FX
+  slot; several instruments via Track inspector > Internal MIDI In + MIDI In Channel. Live: VST3 on a MIDI track, other
+  tracks take MIDI From it (still to be checked in Live by the owner).
+- Original design (approved mockups on the canvas "Probability Sequencer – UI Mockup"); silver and red; name drawn as
+  "Odd" black + "step" red. No third-party code beyond iPlug2.
+- The engine (`engine/oddstep_engine.*`) has no iPlug2 code. `CollectNotes` is a pure function of the pattern, the
+  seed and the song position: playback, loops and Drag MIDI all use it. Unlocked seed: rolls depend on the absolute
+  step count (new rolls every pass, but a bounce repeats); locked: on the count within the track's cycle.
+- Pattern edits: the editor changes its own copy, publishes it under a mutex; the audio thread `try_lock`s and copies.
+  Length, swing, seed lock and the eight mutes are host parameters and win over the pattern's copies.
+- Titillium Web has no "▾": menu buttons draw their own triangle.
+- **Oddstep One** (`OddstepOne/`) is the same code with `#define ODD_SINGLE 1` in its config.h: one track (engine
+  track 0; the other seven stay muted), 4 rows of 16 steps on screen, a track bar, row copy buttons, one Mute
+  parameter. Its CMakeLists builds `../Oddstep/src` and `../Oddstep/engine`. IDs: `OdS1`, class `OddstepOne`.
+  The AU test is shared (`-DODD_SUBTYPE`, `-DODD_CLICK_Y`, `-DODD_NOTE`).
+- CI starts only for the owner's actions on the pull request (close/reopen it), not for pushes from a session.
+
+## OddArp (`OddArp/`, 1.0.0 in progress)
+
+- MIDI effect like Oddstep (`aumi`, `OdAr`). Engine `engine/oddarp_engine.*`: `Sequence` (mode + octave span),
+  `CollectArp` (pure: held notes + start tick + song range -> notes), `Player` (keys, Hold latch, free-running clock
+  when the transport is stopped). Fixed-size buffers on the audio thread.
+- Chances: knob x lane ("Knobs + lanes"), knobs only, or lanes only. Lanes that would act on their own (jump,
+  ratchet, repeats, gate, gate chance) start muted; drawing un-mutes. Muted = 100% with knobs, "never" alone.
+- Buttons/theme come from `../Oddstep/src/ui` (include path via the engine library). The AU test is Oddstep's with
+  `-DODD_ARP=1 -DODD_VIEW_H=732`: it plays C-E-G in and counts the arp out.
+- Capture and Slip (all three plug-ins): replay the rolls/steps of the last N ticks before the capture point
+  (`Captured()`/`CapturedCount()`); Slip re-rolls a tick for one pass. Drag MIDI starts at the capture point.
+- All three declare a silent stereo output (`PLUG_CHANNEL_IO "0-2"`) while staying MIDI effects (AU `aumi`): Live
+  won't open a VST3 without an audio output, and Logic on Apple silicon hosts MIDI FX out of process and had a blank
+  editor with no audio bus. The AU test also opens the AU out of process (AUAudioUnit, LoadOutOfProcess) and checks
+  the editor through requestViewController. Live never lists AU MIDI effects: use the VST3 there.
